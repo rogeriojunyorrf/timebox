@@ -80,4 +80,49 @@ app.get('/capsules', async () => {
     })
 })
 
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+app.get('/capsules/:id', async (request, reply) => {
+    const { id } = request.params as {
+        id?: string
+    }
+
+    if (!id || !uuidRegex.test(id)) {
+        return reply.status(400).send({
+            error: "Invalid capsule id."
+        })
+    }
+
+    const capsule = await prisma.capsule.findUnique({
+        where: { id },
+    })
+
+    if (!capsule) {
+        return reply.status(404).send({
+            error: "Capsule not found."
+        })
+
+    }
+
+    const remainingMs = Math.max(0, capsule.unlockAt.getTime() - Date.now())
+
+    const isUnlocked = remainingMs <= 0
+
+    if (!isUnlocked) {
+        return reply.status(403).send({
+            error: "The capsule cannot be unlocked yet.",
+            remainingMs
+        })
+    }
+    return reply.status(200).send({
+        id: capsule.id,
+        title: capsule.title,
+        content: capsule.content,
+        unlockAt: capsule.unlockAt,
+        isUnlocked: true,
+        remainingMs: 0
+    })
+})
+
+
 
