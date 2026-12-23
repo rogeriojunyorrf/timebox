@@ -1,5 +1,7 @@
 import Fastify from 'fastify'
 
+import { prisma } from './lib/prisma'
+
 const app = Fastify()
 
 app.get('/health', async () => {
@@ -9,3 +11,73 @@ app.get('/health', async () => {
 app.listen({ port: 3333 }).then(() => {
     console.log("Server running on http:/localhost:3333")
 })
+
+
+app.post('/capsules', async (request, reply) => {
+    const { title, content, unlockAt } = (request.body ?? {}) as {
+        title?: string
+        content?: string
+        unlockAt?: string
+    }
+
+    const parsedUnlockAt = new Date(unlockAt ?? '')
+
+    if (!unlockAt || isNaN(parsedUnlockAt.getTime())) {
+        return reply.status(400).send({
+            error: 'The unlock date is invalid.',
+        })
+    }
+
+    if (parsedUnlockAt.getTime() <= Date.now()) {
+        return reply.status(400).send({
+            error: 'The unlock date must be in the future.',
+        })
+    }
+
+    if (typeof title !== 'string' || title.trim().length < 3 || title.trim().length > 50) {
+        return reply.status(400).send({
+            error: 'The title must be a text between 3 and 50 characters long.',
+        })
+    }
+
+    if (typeof content !== 'string' || content.trim().length < 20 || content.trim().length > 2000) {
+        return reply.status(400).send({
+            error: 'The content must be a text between 20 and 2000 characters long.',
+        })
+    }
+
+    const capsule = await prisma.capsule.create({
+        data: {
+            title: title.trim(),
+            content: content.trim(),
+            unlockAt: parsedUnlockAt,
+        },
+    })
+
+    return reply.status(201).send({
+        id: capsule.id,
+        title: capsule.title,
+        unlockAt: capsule.unlockAt,
+        isUnlocked: false,
+    })
+})
+
+
+app.get('/capsules', async () => {
+    const capsules = await prisma.capsule.findMany()
+    const now = Date.now()
+
+    return capsules.map((capsule) => {
+        const isUnlocked = new Date(capsule.unlockAt).getTime() <= now
+
+        return {
+            id: capsule.id,
+            title: capsule.title,
+            content: isUnlocked ? capsule.content : null,
+            unlockAt: capsule.unlockAt,
+            isUnlocked
+        }
+    })
+})
+
+
