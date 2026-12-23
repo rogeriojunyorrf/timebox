@@ -1,9 +1,13 @@
 import Fastify from 'fastify'
 
 import { prisma } from './lib/prisma'
+import cors from '@fastify/cors'
 
 const app = Fastify()
 
+app.register(cors, {
+    origin: 'http://localhost:3000'
+})
 app.get('/health', async () => {
     return { status: 'ok' }
 })
@@ -57,6 +61,7 @@ app.post('/capsules', async (request, reply) => {
     return reply.status(201).send({
         id: capsule.id,
         title: capsule.title,
+        createdAt: capsule.createdAt,
         unlockAt: capsule.unlockAt,
         isUnlocked: false,
     })
@@ -118,6 +123,7 @@ app.get('/capsules/:id', async (request, reply) => {
         id: capsule.id,
         title: capsule.title,
         content: capsule.content,
+        createdAt: capsule.createdAt,
         unlockAt: capsule.unlockAt,
         isUnlocked: true,
         remainingMs: 0
