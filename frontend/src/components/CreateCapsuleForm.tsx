@@ -30,6 +30,7 @@ export function CreateCapsuleForm() {
                     content,
                     unlockAt: unlockAt ? new Date(unlockAt).toISOString() : '',
                 }),
+                credentials: 'include',
             })
 
             const data = await response.json()

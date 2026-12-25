@@ -4,15 +4,23 @@ import { prisma } from './lib/prisma'
 import cors from '@fastify/cors'
 import bcrypt from 'bcryptjs'
 import jwt from '@fastify/jwt'
+import cookie from '@fastify/cookie'
 
 const app = Fastify()
 
 app.register(cors, {
-    origin: 'http://localhost:3000'
+    origin: 'http://localhost:3000',
+    credentials: true,
 })
+
+app.register(cookie)
 
 app.register(jwt, {
     secret: process.env.JWT_SECRET ?? 'dev-secret-timebox',
+    cookie: {
+        cookieName: 'timebox_token',
+        signed: false,
+    }
 })
 
 async function authenticate(request: FastifyRequest, reply: FastifyReply) {
@@ -131,8 +139,15 @@ app.post('/auth/login', async (request, reply) => {
         { expiresIn: '7d' }
     )
 
+    reply.setCookie('timebox_token', token, {
+        path: '/',
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 60 * 60 * 24 * 7,
+    })
+
     return reply.status(200).send({
-        token,
         user: {
             id: user.id,
             name: user.name,
@@ -141,6 +156,13 @@ app.post('/auth/login', async (request, reply) => {
         }
     })
 
+})
+
+app.post('/auth/logout', async (_request, reply) => {
+    reply.clearCookie('timebox_token', { path: '/' })
+    return reply.status(200).send({
+        message: 'Logged out.'
+    })
 })
 
 app.post('/capsules', { preHandler: [authenticate] }, async (request, reply) => {
